@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Solving The Lunar Lander Problem under Uncertainty — Sumair Ul Hassan (BSAI-067)</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg: #000000;
+      --surface: #0e0e0e;
+      --surface-2: #161616;
+      --border: #262626;
+      --text: #f5f5f5;
+      --muted: #a3a3a3;
+      --accent: #ffcf00;
+      --danger: #ef4444;
+      --success: #22c55e;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      overflow: hidden;
+    }
+
+    .deck {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      padding: 56px 72px 84px;
+      display: none;
+      flex-direction: column;
+      justify-content: center;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+    }
+
+    .slide.active {
+      display: flex;
+      opacity: 1;
+    }
+
+    .eyebrow {
+      color: var(--accent);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      margin-bottom: 14px;
+    }
+
+    h1 {
+      font-size: clamp(32px, 4.4vw, 58px);
+      line-height: 1.08;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      max-width: 960px;
+    }
+
+    h2 {
+      font-size: clamp(26px, 3vw, 40px);
+      line-height: 1.15;
+      font-weight: 750;
+      letter-spacing: -0.015em;
+      margin-bottom: 12px;
+    }
+
+    p.lead {
+      font-size: clamp(16px, 1.5vw, 21px);
+      color: var(--muted);
+      line-height: 1.55;
+      max-width: 820px;
+      margin-top: 16px;
+    }
+
+    .presenter-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 32px;
+      padding: 10px 18px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      border-radius: 999px;
+      font-size: 15px;
+    }
+
+    .presenter-chip .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 24px;
+      margin-top: 24px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+    }
+
+    .card h3 {
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 10px;
+      color: var(--accent);
+    }
+
+    .card ul {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      color: #d4d4d4;
+      font-size: 15px;
+      line-height: 1.5;
+    }
+
+    .card ul li::before {
+      content: "▪";
+      color: var(--accent);
+      margin-right: 10px;
+    }
+
+    .stat-row {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+      margin-top: 24px;
+    }
+
+    .stat {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+    }
+
+    .stat .val {
+      font-size: 36px;
+      font-weight: 800;
+      color: var(--accent);
+      line-height: 1.1;
+    }
+
+    .stat .lbl {
+      margin-top: 6px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .chart-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      margin-top: 20px;
+      height: 390px;
+      position: relative;
+    }
+
+    /* Video comparison layout */
+    .video-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 24px;
+      margin-top: 20px;
+    }
+
+    .video-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .video-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .badge {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--accent);
+    }
+
+    .badge.danger { color: #fca5a5; border-color: rgba(239,68,68,0.4); }
+    .badge.success { color: #86efac; border-color: rgba(34,197,94,0.4); }
+
+    .video-box {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      background: #050505;
+      border: 1px dashed #333;
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .video-box video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: #000;
+      display: block;
+    }
+
+    .video-placeholder {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 16px;
+      text-align: center;
+      background: rgba(10,10,10,0.92);
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .video-placeholder.hidden { display: none; }
+
+    .file-btn {
+      display: inline-block;
+      padding: 8px 14px;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #000;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .file-btn input { display: none; }
+
+    .video-controls {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    /* Footer nav */
+    .controls {
+      position: fixed;
+      bottom: 20px;
+      left: 72px;
+      right: 72px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 20;
+    }
+
+    .nav-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    button.ctrl {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.15s, color 0.15s;
+    }
+
+    button.ctrl:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .progress {
+      font-size: 13px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .note {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 14px;
+      border-left: 3px solid var(--accent);
+      padding-left: 12px;
+    }
+
+    @media (max-width: 900px) {
+      .slide { padding: 32px 24px 80px; }
+      .grid-2, .video-grid, .stat-row { grid-template-columns: 1fr; }
+      .controls { left: 24px; right: 24px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="deck">
+
+    <!-- Slide 1: Title -->
+    <section class="slide active">
+      <div class="eyebrow">Reinforcement Learning Paper Presentation • arXiv:2011.11850</div>
+      <h1>Solving The Lunar Lander Problem under Uncertainty using Reinforcement Learning</h1>
+      <p class="lead">
+        Empirical comparison of discretized on-policy control (<strong>SARSA</strong>) vs. Deep Q-Networks (<strong>DQN</strong>)
+        on <code>LunarLander-v3</code>—baseline convergence and stress-testing under unmodeled lateral perturbations.
+      </p>
+      <div class="presenter-chip">
+        <span class="dot"></span>
+        <span><strong>Sumair Ul Hassan</strong> • BSAI-067</span>
+      </div>
+    </section>
+
+    <!-- Slide 2: Paper Overview -->
+    <section class="slide">
+      <div class="eyebrow">01 • Paper Overview</div>
+      <h2>Gadgil, Xin, &amp; Xu (2020) — Stanford CS238 / AA228</h2>
+      <div class="grid-2">
+        <div class="card">
+          <h3>MDP Formulation</h3>
+          <ul>
+            <li><strong>State (8D):</strong> Position (x, y), velocity (vₓ, vᵧ), angle θ, angular velocity, and 2 binary leg-contact flags.</li>
+            <li><strong>Actions (4 discrete):</strong> Do nothing, left thruster, right thruster, main engine.</li>
+            <li><strong>Objective:</strong> Safe landing bonus (+100), leg contact (+10 each), shaping rewards, and fuel penalties.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Why Uncertainty Matters</h3>
+          <ul>
+            <li><strong>Observation Noise:</strong> Zero-mean Gaussian sensor noise (e.g., σ = 0.05) can flip perceived pad position.</li>
+            <li><strong>External Disturbances:</strong> Lateral wind / force impulses model unmodeled dynamics or thruster asymmetry.</li>
+            <li><strong>Core Question:</strong> Does a clean-trained policy survive out-of-distribution shocks?</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 3: Methodology -->
+    <section class="slide">
+      <div class="eyebrow">02 • Methodology</div>
+      <h2>Discretized SARSA vs. Deep Q-Network (DQN)</h2>
+      <div class="grid-2">
+        <div class="card">
+          <h3>Discretized SARSA (On-Policy TD)</h3>
+          <ul>
+            <li>Bins 6 continuous state features + 2 binary leg flags into a lookup table.</li>
+            <li>Updates Q(sₜ, aₜ) toward r + γ Q(sₜ₊₁, aₜ₊₁) using the active ε-greedy action.</li>
+            <li><strong>Bottleneck:</strong> Curse of dimensionality — fine grids explode in state count; coarse grids lose landing precision.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>DQN (Off-Policy Deep RL)</h3>
+          <ul>
+            <li><strong>Architecture:</strong> 3-layer MLP (8 → 128 → 128 → 4, ReLU activations).</li>
+            <li><strong>Stability:</strong> Experience replay buffer (batch 64) + periodic target network sync.</li>
+            <li><strong>Colab Setup:</strong> <code>LunarLander-v3</code>, Adam (lr = 1e-3), ε decay 0.995, CPU runtime (500 episodes).</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 4: Training Convergence -->
+    <section class="slide">
+      <div class="eyebrow">03 • Baseline Training Results</div>
+      <h2>DQN Climbs Past Solved Threshold; SARSA Stalls</h2>
+      <div class="stat-row">
+        <div class="stat">
+          <div class="val">239.0</div>
+          <div class="lbl">DQN Episode Return (ep 450)</div>
+        </div>
+        <div class="stat">
+          <div class="val">+129.9</div>
+          <div class="lbl">DQN Avg-50 Return (ep 400)</div>
+        </div>
+        <div class="stat">
+          <div class="val">-205.2</div>
+          <div class="lbl">SARSA Avg-50 Return (ep 500)</div>
+        </div>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="convergenceChart"></canvas>
+      </div>
+    </section>
+
+    <!-- Slide 5: Baseline Videos -->
+    <section class="slide">
+      <div class="eyebrow">04 • Baseline Rollouts (No Perturbations)</div>
+      <h2>SARSA vs. DQN — Baseline Comparison</h2>
+      <div class="video-grid">
+        <div class="video-card">
+          <div class="video-header">
+            <strong>SARSA — Baseline</strong>
+            <span class="badge danger">Stalled Policy</span>
+          </div>
+          <div class="video-box" data-drop="v1">
+            <video id="v1" src="sarsa_baseline.mp4" controls loop muted playsinline></video>
+            <div class="video-placeholder" id="p1">
+              <span>Load <code>sarsa_baseline.mp4</code></span>
+              <label class="file-btn">Load Video File<input type="file" accept="video/mp4,video/*" data-target="v1" data-placeholder="p1" /></label>
+            </div>
+          </div>
+          <div class="video-controls">
+            <span>Coarse state bins limit precision</span>
+            <span>Seed 101</span>
+          </div>
+        </div>
+
+        <div class="video-card">
+          <div class="video-header">
+            <strong>DQN — Baseline</strong>
+            <span class="badge success">Solved (200+)</span>
+          </div>
+          <div class="video-box" data-drop="v2">
+            <video id="v2" src="dqn_baseline.mp4" controls loop muted playsinline></video>
+            <div class="video-placeholder" id="p2">
+              <span>Load <code>dqn_baseline.mp4</code></span>
+              <label class="file-btn">Load Video File<input type="file" accept="video/mp4,video/*" data-target="v2" data-placeholder="p2" /></label>
+            </div>
+          </div>
+          <div class="video-controls">
+            <span>Controlled descent &amp; pad alignment</span>
+            <span>Seed 101</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 6: Wind / Perturbation Videos -->
+    <section class="slide">
+      <div class="eyebrow">05 • Uncertainty Stress Test (Wind Proxy)</div>
+      <h2>SARSA vs. DQN — Wind &amp; Perturbations Added</h2>
+      <div class="video-grid">
+        <div class="video-card">
+          <div class="video-header">
+            <strong>SARSA — Wind Added</strong>
+            <span class="badge danger">Unstable</span>
+          </div>
+          <div class="video-box" data-drop="v3">
+            <video id="v3" src="sarsa_wind.mp4" controls loop muted playsinline></video>
+            <div class="video-placeholder" id="p3">
+              <span>Load <code>sarsa_wind.mp4</code></span>
+              <label class="file-btn">Load Video File<input type="file" accept="video/mp4,video/*" data-target="v3" data-placeholder="p3" /></label>
+            </div>
+          </div>
+          <div class="video-controls">
+            <span>wind=10, turb=1, noise=0.02, force=2.0</span>
+            <span>Seed 102</span>
+          </div>
+        </div>
+
+        <div class="video-card">
+          <div class="video-header">
+            <strong>DQN — Wind Added</strong>
+            <span class="badge danger">OOD Crash</span>
+          </div>
+          <div class="video-box" data-drop="v4">
+            <video id="v4" src="dqn_wind.mp4" controls loop muted playsinline></video>
+            <div class="video-placeholder" id="p4">
+              <span>Load <code>dqn_wind.mp4</code></span>
+              <label class="file-btn">Load Video File<input type="file" accept="video/mp4,video/*" data-target="v4" data-placeholder="p4" /></label>
+            </div>
+          </div>
+          <div class="video-controls">
+            <span>Zero-shot failure without wind training</span>
+            <span>Seed 102</span>
+          </div>
+        </div>
+      </div>
+      <div class="note">
+        <strong>Physics caveat:</strong> The Moon has no atmosphere or literal wind. Here, wind/turbulence serves as a proxy for unmodeled lateral disturbances (thruster asymmetry, external impulses, or IMU drift).
+      </div>
+    </section>
+
+    <!-- Slide 7: Key Takeaways -->
+    <section class="slide">
+      <div class="eyebrow">06 • Key Takeaways &amp; Reference</div>
+      <h2>Why Robustness Needs More Than Clean-Env Training</h2>
+      <div class="grid-2">
+        <div class="card">
+          <h3>Experimental Findings</h3>
+          <ul>
+            <li>DQN decisively outperforms discretized SARSA on baseline landing (peaking at 239+ vs. SARSA stalled near -205).</li>
+            <li>Clean-trained DQN policies are brittle under stacked out-of-distribution perturbations.</li>
+            <li>Domain randomization or belief-state (POMDP) control is recommended for real-world uncertainty.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Citation</h3>
+          <ul>
+            <li>Gadgil, S., Xin, Y., &amp; Xu, C. (2020). <em>Solving The Lunar Lander Problem under Uncertainty using Reinforcement Learning</em>. arXiv:2011.11850.</li>
+            <li>Environment: Farama Gymnasium <code>LunarLander-v3</code> (Box2D physics).</li>
+            <li>Presenter: <strong>Sumair Ul Hassan (BSAI-067)</strong></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- Bottom Navigation Bar -->
+  <div class="controls">
+    <div class="nav-group">
+      <button class="ctrl" id="prevBtn">← Prev</button>
+      <button class="ctrl" id="nextBtn">Next →</button>
+      <span class="progress" id="progressText">1 / 7</span>
+    </div>
+    <div class="nav-group">
+      <button class="ctrl" id="fsBtn">Fullscreen (F)</button>
+    </div>
+  </div>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    let current = 0;
+
+    function showSlide(index) {
+      current = (index + slides.length) % slides.length;
+      slides.forEach((s, i) => s.classList.toggle('active', i === current));
+      document.getElementById('progressText').textContent = `${current + 1} / ${slides.length}`;
+    }
+
+    document.getElementById('prevBtn').addEventListener('click', () => showSlide(current - 1));
+    document.getElementById('nextBtn').addEventListener('click', () => showSlide(current + 1));
+    document.getElementById('fsBtn').addEventListener('click', () => {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+      else document.exitFullscreen();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === ' ') showSlide(current + 1);
+      else if (e.key === 'ArrowLeft') showSlide(current - 1);
+      else if (e.key.toLowerCase() === 'f') document.getElementById('fsBtn').click();
+    });
+
+    // Video file picker & auto-hide placeholder when loaded
+    ['v1', 'v2', 'v3', 'v4'].forEach((vidId, idx) => {
+      const video = document.getElementById(vidId);
+      const placeholder = document.getElementById(`p${idx + 1}`);
+      video.addEventListener('loadeddata', () => placeholder.classList.add('hidden'));
+      video.addEventListener('error', () => placeholder.classList.remove('hidden'));
+    });
+
+    document.querySelectorAll('input[type="file"]').forEach((input) => {
+      input.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const vid = document.getElementById(input.dataset.target);
+        const ph = document.getElementById(input.dataset.placeholder);
+        vid.src = URL.createObjectURL(file);
+        vid.load();
+        ph.classList.add('hidden');
+      });
+    });
+
+    // Chart.js Convergence Plot (exact Colab log values)
+    const ctx = document.getElementById('convergenceChart').getContext('2d');
+    new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: ['Ep 1', 'Ep 50', 'Ep 100', 'Ep 150', 'Ep 200', 'Ep 250', 'Ep 300', 'Ep 350', 'Ep 400', 'Ep 450', 'Ep 500'],
+        datasets: [
+          {
+            label: 'SARSA (Avg-50)',
+            data: [-212.2, -181.2, -138.2, -129.9, -162.9, -133.9, -154.5, -158.3, -158.1, -143.0, -205.2],
+            borderColor: '#ef4444',
+            backgroundColor: 'rgba(239, 68, 68, 0.12)',
+            borderWidth: 2.5,
+            tension: 0.25,
+            pointRadius: 4
+          },
+          {
+            label: 'DQN (Avg-50)',
+            data: [-165.7, -173.5, -71.5, -45.1, -29.7, 17.1, 49.0, 75.0, 129.9, null, null],
+            borderColor: '#ffcf00',
+            backgroundColor: 'rgba(255, 207, 0, 0.12)',
+            borderWidth: 3,
+            tension: 0.25,
+            pointRadius: 4,
+            spanGaps: false
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { labels: { color: '#e5e5e5', font: { size: 13 } } }
+        },
+        scales: {
+          x: { ticks: { color: '#a3a3a3' }, grid: { color: '#1f1f1f' } },
+          y: {
+            ticks: { color: '#a3a3a3' },
+            grid: { color: '#1f1f1f' },
+            title: { display: true, text: 'Return', color: '#a3a3a3' }
+          }
+        }
+      }
+    });
+  </script>
+</body>
+</html>
